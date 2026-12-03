@@ -112,6 +112,10 @@ dsh plugin add github:xiejun3150/gpu-swap-image
 | `POST` | `/api/gpu-swap-image/off` | 关闭本地（停 LLM + ComfyUI） |
 | `POST` | `/api/gpu-swap-image/toggle` | 按当前状态切换 |
 | `POST` | `/api/gpu-swap-image/image` | 走一次接力链路出图（开关关闭时返回 `disabled: true`） |
+| `GET` | `/api/gpu-swap-image/__whoami` | 插件自报：包版本、包根路径、宿主实际传入的全部配置键 |
+
+`__whoami` 是排查「我改了 patch 但好像没生效」最快的办法：`dsh --dump-config` 只显示 bundle
+默认层、看不到 profile patch 里塞进去的自定义键，而 `__whoami` 的 `keys` 是运行时真实收到的。
 
 ---
 
@@ -137,6 +141,11 @@ gpu_swap_image（开关关闭时直接拒绝，一步都不走）
 - **先校验再借显存**：工作流格式不对（比如 UI 格式）会在动显存之前就失败。
 - **关闭时先摘开关**：避免「关闭过程中看门狗又把 LLM 拉起来」的竞态。
 - **`/props` 而不是端口探测**：llama-server 是**先 listen 再加载模型**，端口通了不代表能用，必须命中接口。
+- **关闭时连守护进程一起送走**：vram-switcher 守护进程把「LLM 在跑」当成要维持的目标状态，直接杀
+  llama-server 会被它立刻拉起来；所以关闭的顺序是「先 `shutdown` 守护进程 → 按端口杀 → 按命令行
+  `--port` 兜底扫一遍」。兜底用 PowerShell 的 CIM 查询（Windows 11 已移除 `wmic`）。
+- **开启本地自己拉进程，不依赖守护进程的启动语义**：生产 profile（`services.llm.start.profiles.<引擎>.args`，
+  可执行文件写在 `args[0]`）与简化形态（`llm.exe`/`llm.args`）两种都认，日志落 `dataDir/llm.log`。
 
 ---
 
@@ -149,7 +158,10 @@ gpu_swap_image（开关关闭时直接拒绝，一步都不走）
 | 点「开启本地」报「LLM 在 240s 内没有就绪」 | 看 `dataDir/llm.log`；常见是模型路径写错或显存被占 |
 | 出图返回 `disabled: true` | 这是设计行为：先点「开启本地」 |
 | 出图报「检测到 UI 格式工作流」 | 用 ComfyUI 的 **Save (API Format)** 重新导出 |
-| 关闭后 8080 仍在响应 | 有别的进程占着 8080；返回里的 `llm_warning` 会提示 |
+| 关闭后 8080 仍在响应 | 有别的进程占着 8080；返回里的 `llm` 字段会报告 `killed` / `swept` 结果 |
+| 出图卡住不返回、日志里 daemon 已 `lease acquired` | 旧版本在 stream 回调栈里同步 resolve 导致宿主卡死；0.3.1 起改为 `queueMicrotask` 延后一拍 |
+| 出图失败后 LLM 一直不在 | 旧版本 `waitComfy` 抛错时 lease 泄漏且 `release` 被跳过；0.3.1 起用 `handle.leaseHeld` 兜底归还原 lease |
+| `gpu-swap-image is incompatible with dsh x.y.z` | 包的 `engines.dsh` 要求比本机 DSH 版本高，加载器会整包跳过；把 `engines.dsh` 降到本机版本 |
 | `entry "image-gen" not found` 之类的 patch 报错 | 与本插件无关，但**它会让 patch 后面的条目全部被丢弃**，先修 profile 的 `cordis.patch.yml` |
 
 ---

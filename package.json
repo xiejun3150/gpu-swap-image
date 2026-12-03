@@ -1,6 +1,6 @@
 {
   "name": "gpu-swap-image",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": false,
   "description": "DSH 插件：本地 8GB 显卡上让 LLM 与 ComfyUI 接力共享显存，并提供「开启本地 / 关闭本地」总开关按钮。",
   "type": "module",
