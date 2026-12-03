@@ -405,7 +405,7 @@ test('apply：文件变化（stale）未确认 → 拒绝', async () => {
   }
 })
 
-test('apply：profile 原生模型改名 → 追加完整 provider 行，且不动 profile 文件', async () => {
+test('apply：profile 原生模型改名 → 追加 models 行（provider 已声明不重复写），且不动 profile 文件', async () => {
   const box = sandbox()
   try {
     const before = readFileSync(box.profilePatchPath, 'utf8')
@@ -414,9 +414,13 @@ test('apply：profile 原生模型改名 → 追加完整 provider 行，且不�
     assert.equal(res.plan[0].action, 'add-override')
     assert.equal(readFileSync(box.profilePatchPath, 'utf8'), before, 'profile 层不许被改')
     const text = readFileSync(box.platformPatchPath, 'utf8')
-    for (const line of ['displayName:', 'api: openai-completions', 'baseURL:', 'apiKeyEnv:', '- id: my-local-model', 'name:']) {
+    // provider 已在 profile 层声明（routes.provider.found），宿主会报
+    // 「configurable provider "xxx" is already declared」，所以这里只写 models，
+    // 不再重复 displayName/api/baseURL/apiKeyEnv。
+    for (const line of ['- id: my-local-model', 'name:']) {
       assert.ok(text.includes(line), text)
     }
+    assert.ok(!text.includes('displayName:'), `provider 已声明时不该重复写 displayName:\n${text}`)
     const eff = effectiveModels(PROFILE, text)
     const m = eff.models.find((x) => x.id === 'my-local-model')
     assert.equal(m.name, '我的本地模型')
@@ -455,12 +459,14 @@ test('apply：不动别的 provider 的补丁（rea-mcp 那类）', async () => 
   }
 })
 
-test('remove：删自己插的模型 → insert 与覆盖补丁一起走', async () => {
+test('remove：删自己插的模型 → 条目一起走（同 entryId 的旧补丁会被清掉，不会累加）', async () => {
   const box = sandbox({ live: LLAMA_TWO })
   try {
     await box.route.apply([{ id: 'qwen3-coder-30b-a3b' }])
     await box.route.apply([{ id: 'qwen3-coder-30b-a3b', name: '代码模型' }])
-    assert.equal(parsePatchOps(readFileSync(box.platformPatchPath, 'utf8')).length, 2)
+    // v0.5.16 起写盘前会 dropOpsByEntryId 清掉同 entryId 的旧补丁，所以第二次 apply
+    // 不会让文件变成 2 条 —— 同一模型永远只留 1 条。
+    assert.equal(parsePatchOps(readFileSync(box.platformPatchPath, 'utf8')).length, 1)
     const res = await box.route.remove(['qwen3-coder-30b-a3b'])
     assert.equal(res.ok, true, res.error)
     assert.deepEqual(res.removed, ['qwen3-coder-30b-a3b'])
