@@ -1,0 +1,13 @@
+lockfileVersion: '9.0'
+
+settings:
+  autoInstallPeers: true
+  excludeLinksFromLockfile: false
+
+importers:
+
+  .:
+    dependencies:
+      gpu-swap-image:
+        specifier: file:D:/DSH临时工作区/gpu-swap/repo-gpu-swap-image
+        version: link:../..

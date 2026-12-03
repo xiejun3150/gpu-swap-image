@@ -1,0 +1,61 @@
+{
+  "name": "gpu-swap-image",
+  "version": "0.3.0",
+  "private": false,
+  "description": "DSH 插件：本地 8GB 显卡上让 LLM 与 ComfyUI 接力共享显存，并提供「开启本地 / 关闭本地」总开关按钮。",
+  "type": "module",
+  "main": "./lib/index.js",
+  "types": "./lib/index.d.ts",
+  "license": "MIT",
+  "author": "xiejun3150",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/xiejun3150/gpu-swap-image.git"
+  },
+  "homepage": "https://github.com/xiejun3150/gpu-swap-image",
+  "bugs": {
+    "url": "https://github.com/xiejun3150/gpu-swap-image/issues"
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "comfyui",
+    "vram",
+    "llama.cpp",
+    "ollama",
+    "gpu-swap"
+  ],
+  "engines": {
+    "dsh": ">=0.2.2-rc.5"
+  },
+  "files": [
+    "lib",
+    "workflow.t2i.sdxl.json",
+    "cordis.patch.yml",
+    "README.md",
+    "LICENSE"
+  ],
+  "exports": {
+    ".": {
+      "types": "./lib/index.d.ts",
+      "default": "./lib/index.js"
+    },
+    "./client": {
+      "default": "./lib/client.js"
+    },
+    "./workflow.t2i.sdxl.json": "./workflow.t2i.sdxl.json",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "inject": [
+        "@deepseek-ai/dsh-client-runtime"
+      ],
+      "platform": "web"
+    }
+  }
+}

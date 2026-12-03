@@ -1,0 +1,43 @@
+- insert:
+    - id: gpu-swap-image
+      name: 'gpu-swap-image'
+      config:
+        # ComfyUI HTTP 地址（由 vram-switcher 的 image profile 决定端口）
+        baseUrl: http://127.0.0.1:8188
+        comfyPort: 8188
+        llmPort: 8080
+
+        # 出图用的 API 格式工作流；可写相对包根的路径
+        workflowPath: workflow.t2i.sdxl.json
+        promptNode: '6'
+
+        # 出图结果的额外落盘位置（ComfyUI 自己那份不受影响）
+        outputDir: ./output
+        comfyOutputRoot: ''   # 留空则不复制，只返回 ComfyUI 的原始路径
+
+        # ---- 显存交接（走后端 dsh-vram-switcher） ----
+        manageVRAM: true
+        vramProfile: ''       # 例：C:/Users/me/.dsh/data/profile.local.json
+        dataDir: ''           # 例：C:/Users/me/.dsh/data
+        pythonPath: ''        # 留空依次尝试 DSH_VRAM_PYTHON、DSH 自带 python
+        daemonPath: dsh-vram-switcher/dsh-plugin/daemon.py
+        leaseSeconds: 900
+
+        # ---- 出图超时（秒） ----
+        imageTimeoutSeconds: 600
+        comfyReadyTimeout: 600
+
+        # ---- 「开启本地 / 关闭本地」总开关 ----
+        # 开启后由本插件负责拉起本地 LLM，并保活（崩溃/被挤掉自动重拉）
+        localSwitchKeepLLMAlive: true
+        localWatchdogSeconds: 30
+        # 插件加载时就自动开启本地（一般保持 false，交给用户点按钮）
+        localSwitchOnLoad: false
+        # 关闭本地时保留 LLM 不杀（默认 false = 连 LLM 一起停）
+        keepLLMRunningOnOff: false
+
+        # ---- vram-switcher 不可用时的降级方案（可选） ----
+        # comfyStartCommand:
+        #   command: python
+        #   args: ['main.py', '--listen', '127.0.0.1', '--port', '8188']
+        #   cwd: 'D:/local/comfyui/ComfyUI'

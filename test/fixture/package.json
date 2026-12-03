@@ -1,0 +1,13 @@
+{
+  "name": "dsh-profile-gpuswap-check",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "gpu-swap-image": "link:../../"
+  },
+  "dsh": {
+    "profile": {
+      "bundles": ["gpu-swap-image"]
+    }
+  }
+}
