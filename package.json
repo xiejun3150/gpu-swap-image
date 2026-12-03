@@ -1,12 +1,13 @@
 {
   "name": "gpu-swap-image",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "description": "GPU 接力门面插件：本地 LLM 与 ComfyUI 共用一块 8GB 显卡，「开启本地 / 关闭本地」总开关 + 不依赖 DSH 的本地出图面板",
   "type": "module",
   "main": "./lib/index.js",
   "exports": {
-    ".": "./lib/index.js"
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js"
   },
   "files": [
     "lib",
@@ -21,6 +22,13 @@
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation"
+      ]
     }
   },
   "bin": {
