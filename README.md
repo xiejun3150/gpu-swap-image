@@ -6,7 +6,10 @@
 
 这个插件把两者做成**接力**：要出图时把 LLM 停掉、让 ComfyUI 独占显存、画完立刻把 LLM 请回来；同时用一个按钮把「要不要用本地算力」这件事变成显式开关——关着的时候，接力链路一步都不执行。
 
-**v0.5.0 起配置全部搬进 DSH 插件页**：在「插件」里点开 gpu-swap-image 的「配置」，五组共 29 项（本地 LLM 启动参数、ComfyUI 启动参数、出图、显存接力、开关行为）都能在页面上改，保存后写进插件自己的 config，下次「开启本地」/出图就生效，不用再改 `cordis.patch.yml`、也不用重启 DSH。点「恢复默认」可以退回 patch 里的值。
+**配置只在设置窗口里**：打开设置 → 左侧「本地算力」页签，五组共 29 项（本地 LLM 启动参数、ComfyUI 启动参数、出图、显存接力、开关行为）都能在页面上改，保存即生效，下次「开启本地」/出图就按新值执行，不用再改 `cordis.patch.yml`、也不用重启 DSH。点「放弃改动」可以退回当前值。
+（v0.5.x 早期曾在「插件」→「配置」里也挂一份同样的表单，**v0.5.5 起已移除**，避免两个入口改同一份配置。）
+
+**具体该填什么**：见 [§2.3 每项怎么填（按本机实际情况）](#23-每项怎么填按本机实际情况)。
 
 **「开启本地 / 关闭本地」按钮属于本插件**，注册在输入框左侧槽位。它随插件的 client bundle 一起加载（`package.json` 里的 `dsh.client` 声明），而该声明只在 DSH 启动时读取——所以**首次装好需要重启一次 DSH**；之后只要插件是启用状态，按钮就该出现在输入框左边。
 
@@ -89,11 +92,15 @@ dsh plugin add github:xiejun3150/gpu-swap-image
 | `bin/` | `relay.mjs` 独立面板中转、`start-panel.bat` / `stop-panel.bat` |
 | `vendor/vram-switcher/` | 显存交接守护脚本（`dsh-plugin/daemon.py` + `vram_switcher/`） |
 | `vendor/python/psutil/` | 守护脚本要的 `psutil`（启动时通过 `PYTHONPATH` 注入） |
-| `data/profile.local.json` | LLM 启动配置（参数、日志路径、就绪探测） |
+| `data/profile.local.json` | LLM / ComfyUI 启动配置（参数、日志路径、就绪探测）——`llmArgs` 留空时用的就是它 |
 | `data/output/` | 出图落盘位置 |
 | `workflow.t2i.sdxl.json` | 默认 API 格式工作流 |
 
 **只改 `data/profile.local.json` 就能换模型/参数**，不用碰 DSH 安装目录，也不用在包外放任何脚本。
+
+> 装了 v0.5.0 以后，**更推荐在设置 →「本地算力」页里改**（见 §2.3）：页面上填的值写进
+> 包根 `data/runtime.json`，**优先级高于** `profile.local.json`——两者都写时以页面为准，
+> `profile.local.json` 只负责 `llmArgs` 这种整串参数。
 
 #### 2.1 它依赖什么（给 DSH 看的依赖关系）
 
@@ -124,6 +131,52 @@ dsh plugin add github:xiejun3150/gpu-swap-image
   匹配不到就整段丢弃，后面所有条目都会消失。要用 `- insert:`。
 - 本包 vendor 了第三方代码：`vram-switcher`（MIT，见 `vendor/vram-switcher/LICENSE`）、
   `psutil`（BSD-3-Clause，见 `vendor/python/psutil-7.2.2.dist-info/LICENSE`）。详见 `THIRD-PARTY-NOTICES.md`。
+
+#### 2.3 每项怎么填（按本机实际情况）
+
+打开 **设置 → 本地算力**，五组字段从上到下。**只有 6 个字段必须要填，其余留空就是对的**。
+
+> 下面所有路径都用占位符：`<你的用户名>` = Windows 账户名，`<盘>:` = 装东西的盘。
+> 本仓库**不含任何真实用户名/目录名**，照着填时要换成你自己机器上的。
+
+| # | 组 | 字段 | 必填 | 本机该填什么 / 怎么查 |
+| --- | --- | --- | --- | --- |
+| 1 | 本地 LLM | **llama-server 路径** | ✅ | llama.cpp 的 `llama-server.exe`。示例：`D:/<盘>/llama.cpp/runtime/llama-server.exe` |
+| 2 | 本地 LLM | **模型路径（.gguf）** | ✅ | 你实际要跑的权重文件，示例：`D:/<盘>/models/<模型名>.gguf` |
+| 3 | 本地 LLM | **工作目录** | ✅ | `llama-server.exe` 所在目录（有些 GGUF 会按相对路径找 tokenizer/模板） |
+| 4 | 本地 LLM | **端口** | | 默认 `8080`。要和 `data/profile.local.json` 里 `services.llm.port` 一致，否则探测的是 A、拉起的是 B |
+| 5 | 本地 LLM | **模型别名** | | 可选。llama-server 的 `-a` 参数，填了 `/props` 里会显示这个名字 |
+| 6 | 本地 LLM | **额外启动参数** | | **一般留空**。留空时完整沿用 `data/profile.local.json` 里那串（`-ngl / -ot exps=CPU / --moe-cache-mib / -c` 等）。要自己掌控就逐行写，支持占位符 `{model}` `{port}` `{alias}` —— 写了就**完全替换**整串，必须自己带上 `-m {model}` |
+| 7 | 本地 LLM | **就绪超时（秒）** | | 默认 `240`。30B MoE + 机械盘可从 CPU 读权重的机器可调到 `600` |
+| 8 | ComfyUI | **Python 路径** | ✅ | ComfyUI 自己的 python。便携版：`D:/<盘>/comfyui/python_embeded/python.exe`；conda 版填环境里的 `python.exe` |
+| 9 | ComfyUI | **安装目录** | ✅ | 里面要有 `main.py`，例如 `D:/<盘>/comfyui/ComfyUI` |
+| 10 | ComfyUI | **启动参数** | | 留空 = `-u -s <安装目录>/main.py --windows-standalone-build --high-ram --port <端口>`。要换 `--lowvram` 等就逐行写全 |
+| 11 | ComfyUI | **端口** | | 默认 `8188`，和 ComfyUI 的 `--port` 保持一致 |
+| 12 | ComfyUI | **就绪超时（秒）** | | 默认 `600` |
+| 13 | 出图 | **工作流文件** | | 留空 = 包内 `workflow.t2i.sdxl.json`。换成自己的要 **Save (API Format)** 导出 |
+| 14 | 出图 | **提示词节点 id** | | 填 `CLIPTextEncode` 的节点 id；换工作流要跟着改（打开 JSON 看 `"class_type": "CLIPTextEncode"` 的键名） |
+| 15 | 出图 | **出图超时（秒）** | | 默认 `600` |
+| 16 | 出图 | **额外落盘目录** | | 默认包内 `data/output`（ComfyUI 自己那份仍保留在 `output/`） |
+| 17 | 出图 | **ComfyUI 输出根** | | ComfyUI 的 `output` 目录，如 `D:/<盘>/comfyui/ComfyUI/output`，填了结果里会多给一份原始路径 |
+| 18 | 显存接力 | **启用显存接力** | | 保持「是」。关掉就退化成「两个进程同时占卡」，8 GB 上基本必炸 |
+| 19 | 显存接力 | **租约（秒）** | | 默认 `900` |
+| 20 | 显存接力 | **交接配置** | | 留空 = 包内 `data/profile.local.json`（**llmArgs 留空时必须能读到它**） |
+| 21 | 显存接力 | **Python** | ✅ | 跑守护脚本的 python，**需要 `psutil`**。留空会依次试 `DSH_VRAM_PYTHON` → `~/.dsh/dsh-runtimes/*/dependencies/python/python.exe` → PATH。DSH 自带那个**没有** psutil，所以要么填带 psutil 的 python，要么在包根用 `PYTHONPATH=<包根>/vendor/python` 启动 DSH |
+| 22 | 显存接力 | **数据目录** | | 留空 = 包内 `data`（日志、锁、runtime 覆盖都在这） |
+| 23 | 显存接力 | **守护脚本** | | 留空 = 包内 `vendor/vram-switcher/dsh-plugin/daemon.py`，**别改**（改错了会报「找不到 vram-switcher 守护脚本」） |
+| 24–29 | 开关 | 自动开启 / 保活 / 保活间隔 / 关闭时保留 LLM / 面板中转 | | 全部保持默认即可（关 / 开 / 30 / 关 / `http://127.0.0.1:8099`） |
+
+**最小可跑配置**：填第 1、2、3、8、9 五条，第 21 条填一个带 `psutil` 的 python —— 其余全部留空，
+然后点「保存」→ 再点「开启本地」。
+
+**填完自检（3 步，2 分钟）**：
+
+1. 点「开启本地」→ 按钮变绿；浏览器打开 `http://127.0.0.1:8080/props` 能返回 JSON。
+2. 再点「关闭本地」→ `8080` 连不上、任务管理器里没有 `llama-server.exe`。
+3. 开着 LLM 时让 DSH 出图（或点面板里的出图）→ ComfyUI 拉起、出图、LLM 自动回来。
+
+**注意**：设置页里填的值不会被 `git` 追踪（`data/runtime.json` 已在 `.gitignore`），
+所以每台机器各自填各自的，**不要**把你的路径写进 README、`cordis.patch.yml` 或 `data/profile.local.json` 再提交。
 
 `cordis.patch.yml` 里可以覆盖的键（没写的用插件内置默认值，默认值已经指向包内路径）：
 

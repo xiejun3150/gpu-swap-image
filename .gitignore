@@ -11,6 +11,8 @@ data/llm.log
 data/comfyui_console.log
 data/relay.out.log
 data/relay.err.log
+data/runtime.json
+data/profile.local.json
 output/      # 旧版本默认出图目录
 
 # Python 字节码缓存
