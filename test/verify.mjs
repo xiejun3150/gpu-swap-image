@@ -9,7 +9,7 @@
  *      并且「本地开关关闭时」出图链路会被直接拒绝（不产生任何副作用）。
  *
  * 用法：node test/verify.mjs [--dsh-exe <路径>] [--keep]
- * Windows 默认 exe：$env:DSH_APP_EXE，否则按 D:\Apps 等常见安装位置自动探测
+ * Windows 默认 exe：$env:DSH_APP_EXE，否则按常见安装位置自动探测
  * 非 Windows：--dsh-exe 指向 dsh 可执行文件；找不到就只跑进程内检查（step 3）。
  */
 import { spawnSync } from 'node:child_process'
@@ -30,8 +30,7 @@ const keep = argv.includes('--keep')
 // DSH 装在哪因机器而异：优先 --dsh-exe / DSH_APP_EXE，其次常见安装位置，找不到就跳过外部步骤
 const dshExe = opt('dsh-exe', process.platform === 'win32'
   ? (process.env.DSH_APP_EXE
-    || ['D:\\Apps\\DeepSeek Harness.exe',
-        join(process.env.LOCALAPPDATA || '', 'Programs', 'DeepSeek Harness', 'DeepSeek Harness.exe'),
+    || [join(process.env.LOCALAPPDATA || '', 'Programs', 'DeepSeek Harness', 'DeepSeek Harness.exe'),
         join(process.env.PROGRAMFILES || '', 'DeepSeek Harness', 'DeepSeek Harness.exe')]
       .find((p) => p && existsSync(p))
     || '')

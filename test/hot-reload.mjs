@@ -19,7 +19,17 @@ const here = dirname(fileURLToPath(import.meta.url))
 const pkgRoot = resolve(here, '..')
 const realHome = join(process.env.USERPROFILE || process.env.HOME || '.', '.dsh')
 const keep = process.argv.includes('--keep')
-const exe = process.env.DSH_APP_EXE || 'D:\\Apps\\DeepSeek Harness.exe'
+// 本机没设 DSH_APP_EXE 时按常见安装位置探测；探测不到就跳过需要真实宿主的步骤
+function findExe() {
+  if (process.env.DSH_APP_EXE) return process.env.DSH_APP_EXE
+  const home = process.env.USERPROFILE || process.env.HOME || ''
+  const cands = [
+    join(home, 'AppData', 'Local', 'Programs', 'DeepSeek Harness', 'DeepSeek Harness.exe'),
+    join(process.env.PROGRAMFILES || '', 'DeepSeek Harness', 'DeepSeek Harness.exe'),
+  ]
+  return cands.find((p) => p && existsSync(p)) || ''
+}
+const exe = findExe()
 const cli = join(dirname(exe), 'resources', 'app.asar', 'dsh', 'node_modules', '@deepseek-ai', 'dsh-desktop-host', 'lib', 'cli.js')
 
 let failures = 0
@@ -55,13 +65,13 @@ writeFileSync(
     '      config:',
     '        providers:',
     '          qwen3-local:',
-    "            displayName: 'Qwen3-30B-A3B（本地）'",
+    "            displayName: 'Local Provider'",
     '            api: openai-completions',
     '            baseURL: http://127.0.0.1:8080/v1',
-    '            apiKeyEnv: LOCAL_QWEN_API_KEY',
+    '            apiKeyEnv: LOCAL_API_KEY',
     '            models:',
     '              - id: my-local-model',
-    '                name: Qwen3 30B A3B（本地）',
+    '                name: My Local Model',
     '                contextWindow: 3072',
     '                maxTokens: 1536',
     '',
@@ -125,7 +135,7 @@ if (/not found|name mismatch|required for non-insert/.test(e)) bad('宿主报了
 else ok('无 patch 警告')
 
 console.log('\n[3] 原 profile 行没被动')
-if (/name: Qwen3 30B A3B（本地）/.test(dump)) ok('profile 那条仍在')
+if (/name: My Local Model/.test(dump)) ok('profile 那条仍在')
 else bad('profile 原有的模型不见了')
 
 console.log('\n[4] 宿主给这个插入条目分配真实生效（不是被静默丢掉）')

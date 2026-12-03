@@ -55,13 +55,13 @@ const PROFILE = `# profile 层：用户自己的表
             models:
               - id: some-cloud-model
           qwen3-local:
-            displayName: Qwen3-30B-A3B（本地）
+            displayName: Local Provider
             api: openai-completions
             baseURL: http://127.0.0.1:8080/v1
-            apiKeyEnv: LOCAL_QWEN_API_KEY
+            apiKeyEnv: LOCAL_API_KEY
             models:
               - id: my-local-model
-                name: Qwen3 30B A3B（本地）
+                name: My Local Model
                 contextWindow: 8192
                 maxTokens: 2048
 - insert:
@@ -133,7 +133,7 @@ function sandbox({ platform = '', profile = PROFILE, live = LLAMA_ONE } = {}) {
 
 test('quoteScalar：@ 开头与含 : 的值要引号，数字/标识符裸写', () => {
   assert.equal(quoteScalar('@deepseek-ai/dsh-llm-pi-ai'), "'@deepseek-ai/dsh-llm-pi-ai'")
-  assert.equal(quoteScalar('Qwen3 30B A3B（本地）'), "'Qwen3 30B A3B（本地）'")
+  assert.equal(quoteScalar('My Local Model（本地）'), "'My Local Model（本地）'")
   assert.equal(quoteScalar('openai-completions'), 'openai-completions')
   assert.equal(quoteScalar(8192), '8192')
   assert.equal(quoteScalar('http://127.0.0.1:8080/v1'), 'http://127.0.0.1:8080/v1')
@@ -181,7 +181,7 @@ test('locateProvider：从 profile 读出 api/baseURL/displayName/models', () =>
   assert.ok(got)
   assert.equal(got.api, 'openai-completions')
   assert.equal(got.baseURL, 'http://127.0.0.1:8080/v1')
-  assert.equal(got.displayName, 'Qwen3-30B-A3B（本地）')
+  assert.equal(got.displayName, 'Local Provider')
   assert.equal(got.models.length, 1)
   assert.equal(got.models[0].id, 'my-local-model')
   assert.equal(got.models[0].contextWindow, 8192)
@@ -353,7 +353,7 @@ test('apply：已有模型改名 → 写一条指向自己条目的覆盖补丁'
 test('apply：没有变化时不写文件、不重载', async () => {
   const box = sandbox()
   try {
-    const res = await box.route.apply([{ id: 'my-local-model', name: 'Qwen3 30B A3B（本地）' }])
+    const res = await box.route.apply([{ id: 'my-local-model', name: 'My Local Model' }])
     assert.equal(res.ok, true, res.error)
     assert.equal(res.plan[0].action, 'unchanged')
     assert.equal(readFileSync(box.platformPatchPath, 'utf8'), '')
@@ -606,8 +606,8 @@ test('真 YAML：provider 全字段（displayName/apiKeyEnv/中文名）能原�
     await box.route.apply([{ id: 'my-local-model', name: '我的本地模型' }])
     const ops = yaml.parse(readFileSync(box.platformPatchPath, 'utf8'))
     const prov = ops[0].insert[0].config.providers[PROVIDER_ID]
-    assert.equal(prov.displayName, 'Qwen3-30B-A3B（本地）')
-    assert.equal(prov.apiKeyEnv, 'LOCAL_QWEN_API_KEY')
+    assert.equal(prov.displayName, 'Local Provider')
+    assert.equal(prov.apiKeyEnv, 'LOCAL_API_KEY')
     assert.equal(prov.baseURL, 'http://127.0.0.1:8080/v1')
     assert.equal(prov.models[0].name, '我的本地模型')
   } finally {
@@ -633,7 +633,7 @@ test('真 applyPatches：插入的条目 + 指向它的覆盖补丁，结果是�
     assert.ok(own, '插入的条目要在')
     assert.equal(own.config.providers[PROVIDER_ID].models[0].name, '我的本地模型')
     const orig = composed.find((e) => e.id === 'llm-pi-ai')
-    assert.equal(orig.config.providers[PROVIDER_ID].models[0].name, 'Qwen3 30B A3B（本地）', 'profile 原表不该被动')
+    assert.equal(orig.config.providers[PROVIDER_ID].models[0].name, 'My Local Model', 'profile 原表不该被动')
   } finally {
     box.cleanup()
   }
@@ -698,7 +698,7 @@ test('删一条「profile 也有同一个 id」的模型：只删我们插的那
     const platform = yaml.parse(readFileSync(box.platformPatchPath, 'utf8')) || []
     assert.deepEqual(platform, [], 'platform 层被清空')
     // profile 原表未被动
-    assert.match(readFileSync(box.profilePatchPath, 'utf8'), /name: Qwen3 30B A3B（本地）/)
+    assert.match(readFileSync(box.profilePatchPath, 'utf8'), /name: My Local Model/)
   } finally {
     box.cleanup()
   }
