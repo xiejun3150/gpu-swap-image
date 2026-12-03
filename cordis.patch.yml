@@ -1,5 +1,8 @@
 - insert:
     - id: gpu-swap-image
+      # 装法二选一：
+      #   a) DSH 包管理器安装（pnpm add github:xiejun3150/gpu-swap-image#<sha>），写裸包名
+      #   b) 手动放进 profile/node_modules 后本地引用，可能是 file: / 相对路径形态
       name: 'gpu-swap-image'
       config:
         # ComfyUI HTTP 地址（由 vram-switcher 的 image profile 决定端口）
@@ -40,4 +43,4 @@
         # comfyStartCommand:
         #   command: python
         #   args: ['main.py', '--listen', '127.0.0.1', '--port', '8188']
-        #   cwd: 'D:/local/comfyui/ComfyUI'
+        #   cwd: '<ComfyUI 安装目录>'

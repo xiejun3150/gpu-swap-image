@@ -11,7 +11,7 @@
 - 版本：2.0.5
 - 用途：本地显卡任务协调守护进程（本插件通过 `dsh-plugin/daemon.py` 调用它做显存交接）
 - 许可证：**MIT**（全文见 `vendor/vram-switcher/LICENSE`）
-- 上游：vram-switcher 项目（`pyproject.toml` 中声明为 "Configurable local-GPU task coordinator"）
+- 上游：https://github.com/xiaoxiao150/vram-switcher （`pyproject.toml` 中声明为 "Configurable local-GPU task coordinator"）
 
 ```
 MIT License

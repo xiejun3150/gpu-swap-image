@@ -58,7 +58,11 @@
 }
 ```
 
-### 3. 独立出图面板（不需要 DSH 在跑）
+### 3. 设置页：设置窗口左侧「本地算力」
+
+LLM 启动参数、ComfyUI 启动参数、出图、显存接力、开关行为共 29 项，直接在设置里改，保存立即生效；每项有说明，改过的标「已覆盖」可单独恢复默认。
+
+### 4. 独立出图面板（不需要 DSH 在跑）
 
 双击 `bin\start-panel.bat`：起一个中转进程（默认 `127.0.0.1:8099`）并打开浏览器面板
 `http://127.0.0.1:8099/api/gpu-swap-image/page`。
@@ -89,7 +93,37 @@ dsh plugin add github:xiejun3150/gpu-swap-image
 | `data/output/` | 出图落盘位置 |
 | `workflow.t2i.sdxl.json` | 默认 API 格式工作流 |
 
-**只改 `data/profile.local.json` 就能换模型/参数**，不用碰 DSH 安装目录，也不用 `D:\` 下的任何外部脚本。
+**只改 `data/profile.local.json` 就能换模型/参数**，不用碰 DSH 安装目录，也不用在包外放任何脚本。
+
+#### 2.1 它依赖什么（给 DSH 看的依赖关系）
+
+本插件**不依赖**其他 DSH 插件的代码，但**要完成「接力」这件事，本机必须存在两样东西**：
+
+| 依赖 | 是什么 | 没有它会怎样 | 本仓库怎么处理 |
+| --- | --- | --- | --- |
+| **dsh-vram-switcher**（`xiaoxiao150/vram-switcher`，2.0.5） | 另一个 DSH 插件 + 一套 Python 守护进程，负责「停 LLM ↔ 起 ComfyUI」时的显存交接 | 只能出图、不能接力：开着 LLM 时出图会因显存不足失败 | **已整份 vendor 进 `vendor/vram-switcher/`**（MIT 许可），运行时直接调它的 `dsh-plugin/daemon.py`，**不需要你在 DSH 里另装它**，也不和它抢进程 |
+| **ComfyUI**（任意带 `/prompt`、`/history`、`/system_stats` 的版本） | 出图引擎 | 工具调用会报「ComfyUI 起不来」 | **不能也**不该打包（几十 GB 权重）；`data/profile.local.json` 里写它的 `main.py` 与 Python 路径 |
+| `python` + `psutil` | 守护脚本的运行环境 | 报「找不到 python」或 `ModuleNotFoundError: psutil` | `psutil` 已 vendor（`vendor/python/psutil`），启动时注入 `PYTHONPATH`；python 按 `pythonPath` → `DSH_VRAM_PYTHON` → DSH 自带运行时 → PATH 依次探测 |
+| 本地大模型权重（`.gguf`）+ llama.cpp | 按钮点「开启本地」时被拉起的模型 | 按钮报「LLM 在 N 秒内没有就绪」 | 路径写在 `data/profile.local.json` 的 `services.llm`，可换成任意 GGUF |
+
+> **给 DSH 的安装指令模板**（用户把这个仓库丢给 DSH 让它装时，DSH 应该这么做）：
+>
+> 1. `dsh plugin add github:xiejun3150/gpu-swap-image`（或用包管理器把该依赖写进 profile 的 `package.json`）。
+> 2. 在 profile 的 `cordis.patch.yml` 里加一条 `- insert:` 引入 `gpu-swap-image` 行（见 `cordis.patch.yml` 模板）。
+> 3. **不要**再装 `dsh-vram-switcher`：本包已内置它的守护脚本；如果 profile 里已有旧版 `dsh-vram-switcher`
+>    条目，删掉（`name` 写成 `./dsh-plugin/index.js` 这种旧条目找不到包，会让整段 patch 被跳过）。
+> 4. 改 `data/profile.local.json`：把 `services.llm.start.profiles.*.args` 里的 `llama-server.exe`、`.gguf`、
+>    `services.image.start.*.cwd` 指向用户真实的 llama.cpp / 模型 / ComfyUI 目录 —— 本仓库里都是占位路径。
+> 5. 重启一次 DSH（`package.json` 的 `dsh.client` 声明只在启动时读）；之后按钮与设置页即出现。
+> 6. 自检：`node test/verify.mjs`（全部进程内检查），或 `GET /api/gpu-swap-image/diag`。
+
+#### 2.2 已知边界（别踩）
+
+- **别在同一个 profile 里同时启用 dsh-vram-switcher 和本插件**：两者都想控制 llama-server 进程，会互相拉起。
+- **别手写 `cordis.patch.yml` 的顶层 `- id: <某个 bundle 自带条目>`**：对 bundle 来说它面对的是空树，
+  匹配不到就整段丢弃，后面所有条目都会消失。要用 `- insert:`。
+- 本包 vendor 了第三方代码：`vram-switcher`（MIT，见 `vendor/vram-switcher/LICENSE`）、
+  `psutil`（BSD-3-Clause，见 `vendor/python/psutil-7.2.2.dist-info/LICENSE`）。详见 `THIRD-PARTY-NOTICES.md`。
 
 `cordis.patch.yml` 里可以覆盖的键（没写的用插件内置默认值，默认值已经指向包内路径）：
 
@@ -118,7 +152,7 @@ dsh plugin add github:xiejun3150/gpu-swap-image
 
 ---
 
-## 三、HTTP 接口（按钮和面板用的就是这些，也可以自己 curl）
+## 三、HTTP 接口（按钮、面板和设置页用的就是这些，也可以自己 curl）
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
@@ -132,6 +166,9 @@ dsh plugin add github:xiejun3150/gpu-swap-image
 | `GET` | `/api/gpu-swap-image/status` | 面板用的状态摘要 |
 | `GET` | `/api/gpu-swap-image/open` | `{ ok, url, relay }`：面板应该打开哪个地址 |
 | `GET` | `/api/gpu-swap-image/__whoami` | 插件自报：包版本、包根路径、宿主实际传入的全部配置键 |
+| `GET` | `/api/gpu-swap-image/settings` | 当前生效配置 + 可覆盖项 + 默认值 |
+| `POST` | `/api/gpu-swap-image/settings` | 改配置（宿主优先写回 config，失败落 `data/runtime.json`） |
+| `GET` | `/api/gpu-swap-image/diag` | 版本、pid、配置写回方式、当前 entry —— 排查「按钮/设置页没出来」 |
 
 `__whoami` 是排查「我改了 patch 但好像没生效」最快的办法：`dsh --dump-config` 只显示 bundle
 默认层、看不到 profile patch 里塞进去的自定义键，而 `__whoami` 的 `keys` 是运行时真实收到的。

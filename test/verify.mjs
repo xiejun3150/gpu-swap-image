@@ -9,7 +9,7 @@
  *      并且「本地开关关闭时」出图链路会被直接拒绝（不产生任何副作用）。
  *
  * 用法：node test/verify.mjs [--dsh-exe <路径>] [--keep]
- * Windows 默认 exe：D:\Apps\DeepSeek Harness.exe
+ * Windows 默认 exe：$env:DSH_APP_EXE，否则按 D:\Apps 等常见安装位置自动探测
  * 非 Windows：--dsh-exe 指向 dsh 可执行文件；找不到就只跑进程内检查（step 3）。
  */
 import { spawnSync } from 'node:child_process'
@@ -27,10 +27,21 @@ const opt = (name, fallback) => {
   return i >= 0 && argv[i + 1] ? argv[i + 1] : fallback
 }
 const keep = argv.includes('--keep')
-const dshExe = opt('dsh-exe', process.platform === 'win32' ? 'D:\\Apps\\DeepSeek Harness.exe' : '')
+// DSH 装在哪因机器而异：优先 --dsh-exe / DSH_APP_EXE，其次常见安装位置，找不到就跳过外部步骤
+const dshExe = opt('dsh-exe', process.platform === 'win32'
+  ? (process.env.DSH_APP_EXE
+    || ['D:\\Apps\\DeepSeek Harness.exe',
+        join(process.env.LOCALAPPDATA || '', 'Programs', 'DeepSeek Harness', 'DeepSeek Harness.exe'),
+        join(process.env.PROGRAMFILES || '', 'DeepSeek Harness', 'DeepSeek Harness.exe')]
+      .find((p) => p && existsSync(p))
+    || '')
+  : '')
 // Electron 的 asar 虚拟路径：exe + app.asar 内部路径（Test-Path 对 asar 内部条目返回 false，这里只看 exe）
 const dshCli = opt('dsh-cli', process.platform === 'win32'
-  ? 'D:\\Apps\\resources\\app.asar\\dsh\\node_modules\\@deepseek-ai\\dsh\\lib\\bin.js'
+  ? (process.env.DSH_BIN_JS
+    || (dshExe
+      ? join(dirname(dshExe), 'resources', 'app.asar', 'dsh', 'node_modules', '@deepseek-ai', 'dsh', 'lib', 'bin.js')
+      : ''))
   : '')
 // --dump-config 只读 profile 目录下的 package.json，不依赖 pnpm 安装
 const dshHome = opt('dsh-home', '')

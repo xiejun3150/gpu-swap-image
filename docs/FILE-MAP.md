@@ -60,8 +60,8 @@ gpu-swap-image/
         "profiles": {
           "llamacpp": {
             "args": [
-              "D:/local/runtime/llama-server.exe",   // args[0] 是可执行文件
-              "-m", "D:/local/models/my-model.gguf",
+              "<llama.cpp 安装目录>/llama-server.exe",   // args[0] 是可执行文件
+              "-m", "<模型目录>/<模型>.gguf",   // 换成你自己的 .gguf
               "-ngl", "48",                  // MoE 专家被 -ot 剥离后，49 层全上卡也只占约 2.7 GB
               "-ot", "exps=CPU",             // 专家权重留内存
               "--moe-cache-mib", "4608",     // 专家 GPU 缓存，实测甜点在 4.5 GB 附近
