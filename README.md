@@ -37,8 +37,8 @@
 | 工具 | 作用 |
 | --- | --- |
 | `gpu_swap_image` | 一张图一次调用：借用显存 → 出图 → 归还显存。失败或超时也一定归还。 |
-| `gpu_swap_status` | 看开关状态、LLM/ComfyUI 是否在服务、工作流与依赖是否就绪。 |
-| `gpu_swap_local` | 与按钮同一个开关的 agent 入口：`action: on \| off \| status`。 |
+| `gpu_swap_status` | 看开关状态、LLM/ComfyUI 是否在服务、工作流与依赖是否就绪、是否还在「延迟持有」显存。 |
+| `gpu_swap_local` | 与按钮同一个开关的 agent 入口：`action: on \| off \| status \| release`（`release` = 立刻把延迟持有的显存交还、把 LLM 请回来）。 |
 
 ```jsonc
 // gpu_swap_image 一次调用的返回（节选）
