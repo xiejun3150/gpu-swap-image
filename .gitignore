@@ -1,4 +1,18 @@
 node_modules/
-output/
 *.log
 .DS_Store
+Thumbs.db
+
+# 运行时产物（安装后由插件自己创建，不入库）
+data/output/
+data/relay.pid
+data/coordinator.lock
+data/llm.log
+data/comfyui_console.log
+data/relay.out.log
+data/relay.err.log
+output/      # 旧版本默认出图目录
+
+# Python 字节码缓存
+__pycache__/
+*.pyc

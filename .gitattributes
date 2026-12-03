@@ -1,1 +1,12 @@
 * text=auto eol=lf
+
+# 内置依赖里的二进制文件不做行尾转换
+*.pyd binary
+*.so binary
+*.dll binary
+*.pyc binary
+
+# Python 锦上添花：antml 补丁文件按文本处理
+*.py text eol=lf
+*.mjs text eol=lf
+*.bat text eol=crlf
