@@ -1,6 +1,6 @@
 {
   "name": "gpu-swap-image",
-  "version": "0.5.19",
+  "version": "0.5.20",
   "private": true,
   "description": "GPU 接力门面插件：本地 LLM 与 ComfyUI 共用一块 8GB 显卡，「开启本地 / 关闭本地」总开关 + 不依赖 DSH 的本地出图面板",
   "type": "module",
